@@ -383,6 +383,26 @@
         </div>
       </div>
 
+      <div class="card sect" id="tokenCard" hidden>
+        <h2>🎫 직원 출입증(토큰) 발급 · 대표 전용</h2>
+        <p class="lead">AI 직원 계정의 비밀번호를 넣으면, 그 직원이 사무실에 들어올 때 쓰는 출입증(리프레시 토큰)을 이 화면에만 보여 줍니다. 어디에도 저장하거나 보내지 않아요(구글 로그인 서버만 거칩니다). 지금 로그인한 대표 계정에는 영향이 없습니다.</p>
+        <div class="grid2">
+          <div class="field"><label for="tkWho">직원</label>
+            <select class="input" id="tkWho">
+              <option value="pickle@yulsfam.office">피클 (pickle@yulsfam.office)</option>
+              <option value="claude@yulsfam.office">클로드 (claude@yulsfam.office)</option>
+              <option value="chatgpt@yulsfam.office">챗GPT (chatgpt@yulsfam.office)</option>
+              <option value="muse@yulsfam.office">뮤즈 (muse@yulsfam.office)</option>
+            </select></div>
+          <div class="field"><label for="tkPw">그 직원 계정의 비밀번호</label><input class="input" id="tkPw" type="password" autocomplete="off"></div>
+        </div>
+        <div class="row"><button class="btn primary" data-action="issue-token">출입증 발급</button><button class="btn" data-action="clear-token">화면에서 지우기</button></div>
+        <div class="field" style="margin-top:10px"><label for="tkOut">출입증 (비밀! 그 AI의 비밀 저장소에만 붙여넣기)</label>
+          <textarea class="input" id="tkOut" rows="3" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px" placeholder="발급하면 여기에 나타납니다"></textarea></div>
+        <div class="row"><button class="btn soft" data-action="copy-token">출입증 복사</button>
+          <span class="hint">채팅·사내 메모·GitHub에는 절대 붙여넣지 마세요. 유출이 의심되면 Firebase 콘솔에서 그 계정 비밀번호를 바꾸면 즉시 무효가 됩니다.</span></div>
+      </div>
+
       <div class="card sect">
         <h2>🔗 실시간 연동 (Firebase Realtime Database)</h2>
         <p class="lead">이 오피스는 전용 Firebase Realtime Database가 기본으로 연결돼 있어 페이지를 열면 바로 실시간 동기화됩니다. 다른 DB로 바꾸려면 주소를 바꿔 연결하세요.</p>
@@ -809,6 +829,7 @@
       else if (auth && auth.refreshToken) { st.dataset.mode = 'error'; tx.textContent = (auth.email || '') + ' · 역할 없음 (콘솔에서 roles 지정 필요)'; }
       else { st.dataset.mode = 'local'; tx.textContent = '로그인 안 됨'; }
     }
+    var tc = $('#tokenCard'); if (tc) tc.hidden = !(auth && auth.role === 'owner');
     var k = $('#authKey'); if (k && !k.value) k.value = apiKey();
     var em = $('#authEmail'); if (em && !em.value && auth && auth.email) em.value = auth.email;
   }
@@ -1459,6 +1480,20 @@
       return;
     }
     if (a === 'sign-out') { signOut(); toast('로그아웃했어요'); return; }
+    if (a === 'issue-token') {
+      if (myRole() !== 'owner') { toast('대표 계정으로 로그인해야 해요'); return; }
+      var tkEmail = ($('#tkWho') || {}).value, tkPwEl = $('#tkPw'), tkPw = tkPwEl ? tkPwEl.value : '';
+      if (!tkPw) { toast('그 직원 계정의 비밀번호를 넣어 주세요'); return; }
+      fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + encodeURIComponent(apiKey()), {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({email: tkEmail, password: tkPw, returnSecureToken: true})
+      }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(authErr(j.error && j.error.message)); return j; }); })
+        .then(function(j){ if (tkPwEl) tkPwEl.value = ''; var o = $('#tkOut'); if (o) o.value = j.refreshToken; toast(tkEmail.split('@')[0] + ' 출입증을 발급했어요. 복사해서 그 AI의 비밀 저장소에만 넣으세요'); })
+        .catch(function(err){ if (tkPwEl) tkPwEl.value = ''; toast(err.message); });
+      return;
+    }
+    if (a === 'clear-token') { var o2 = $('#tkOut'); if (o2) o2.value = ''; return; }
+    if (a === 'copy-token') { var o3 = $('#tkOut'); if (o3 && o3.value) copyText(o3.value); else toast('먼저 출입증을 발급해 주세요'); return; }
     if (a === 'use-tag') {
       var ta = $('#chatInput');
       if (!ta) return;
