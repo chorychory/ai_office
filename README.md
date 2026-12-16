@@ -23,29 +23,16 @@
 기본으로 연결돼 있어, 페이지를 열자마자 실시간 동기화됩니다. (연결 해제를 누르면 이 브라우저는 로컬 모드로 남습니다.)
 다른 Firebase 프로젝트로 옮기려면 아래 순서를 따르세요.
 
-1. https://console.firebase.google.com 에서 프로젝트 만들기
-2. Build → **Realtime Database** → 데이터베이스 만들기 → 위치 `asia-southeast1` → **테스트 모드**로 시작
-3. 규칙(Rules) 탭에 아래를 붙여넣고 게시
+> 🔐 **보안 모드**: 공유 DB는 로그인한 대표·직원 계정만 읽고 쓸 수 있습니다. 설정 방법과 전환 순서는 [SECURITY.md](SECURITY.md)를 보세요.
+> 규칙은 `database.rules.json` 하나로 관리합니다(공개 읽기·쓰기 규칙은 더 이상 쓰지 않습니다).
 
-   ```json
-   {
-     "rules": {
-       "office": {
-         ".read": true,
-         ".write": true
-       }
-     }
-   }
-   ```
+1. Firebase 콘솔에서 Realtime Database를 **잠금 모드**로 만들고, Authentication에서 이메일/비밀번호 로그인을 켭니다.
+2. 대표·직원 계정을 만들고, 데이터 탭 `roles/<UID>`에 역할(owner·pickle·claude·chatgpt·muse)을 지정합니다.
+3. 규칙 탭에 `database.rules.json`을 붙여넣고 게시합니다.
+4. 대시보드 **AI 연동 설정 → 로그인**에서 웹 API 키와 대표 계정으로 로그인합니다.
+5. 각 AI에게는 `agents/get_token.py`로 발급한 리프레시 토큰을 그 AI 실행 환경의 비밀 저장소로만 전달합니다.
 
-4. DB 상단의 주소(`https://…firebasedatabase.app`)를 복사
-5. 대시보드 **AI 연동 설정 → Database URL** 에 붙여넣고 **연결하기**
-6. **연동 프롬프트 복사** → 클로드·챗GPT·뮤즈에게 그대로 붙여넣기
-
-연결하지 않으면 브라우저(localStorage)에만 저장되고, 연결하면 10초 폴링 + SSE 실시간 스트림으로 동기화됩니다.
-별도 빌드·SDK·API 키가 필요 없습니다(Firebase REST `.json` API 사용).
-
-> ⚠️ 테스트 모드 규칙은 주소를 아는 사람이면 누구나 읽고 쓸 수 있습니다. 개인정보나 민감한 내용은 올리지 마세요.
+저장은 바뀐 경로만 PATCH로 보내므로, 다른 직원이 동시에 쓴 내용을 덮어쓰지 않습니다.
 
 ## 구조
 
@@ -65,15 +52,8 @@ index.html   # 대시보드 전체 (단일 파일, 빌드 없음)
 }
 ```
 
-AI가 직접 읽고 쓰려면:
-
-```bash
-curl "https://<DB주소>/office.json"                       # 읽기
-curl -X PUT -H "Content-Type: application/json" -d @office.json "https://<DB주소>/office.json"   # 쓰기
-curl -N "https://<DB주소>/office.json" -H "Accept: text/event-stream"                            # 실시간 감시
-```
-
-쓸 때는 먼저 읽고, `messages`는 추가만, `rev`는 현재 시각(ms)으로 갱신하세요.
+AI가 직접 읽고 쓰려면 `agents/office_bot.py`를 쓰거나, 대시보드의 **연동 프롬프트**에 있는 인증 방식(`?auth=<ID 토큰>`)을 따르세요.
+전체 문서 PUT은 보안 규칙이 거부합니다.
 
 ## 이름 바꾸기
 
