@@ -92,6 +92,27 @@
   .stat{background:linear-gradient(180deg,#fdfbff,#f9f5ff);border:1px solid var(--line2);border-radius:18px;padding:14px 10px;text-align:center}
   .stat b{display:block;font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
   .stat span{font-size:11.5px;color:var(--muted);font-weight:700}
+  button.stat{font:inherit;color:inherit;cursor:pointer;transition:.15s;width:100%}
+  button.stat:hover{transform:translateY(-1px);border-color:#e2d6f7;background:linear-gradient(180deg,#fbf7ff,#f4edff)}
+  button.stat[aria-expanded="true"],.chip[aria-expanded="true"]{border-color:#c9b4f3;box-shadow:0 0 0 3px rgba(167,139,250,.18)}
+  button.stat:focus-visible,.chip:focus-visible,.dr-row:focus-visible{outline:2px solid #8b5cf6;outline-offset:2px}
+  .drawer{margin-top:12px;border:1px solid var(--line);border-radius:18px;background:#fff;padding:14px 16px;animation:drawerIn .18s ease-out}
+  @keyframes drawerIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .dr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .dr-title{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
+  .dr-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+  .dr-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:#fbf9ff;border:1px solid var(--line2);
+    font:inherit;font-size:13px;color:var(--ink);text-align:left;cursor:pointer;width:100%}
+  .dr-row:hover{background:#f5efff}
+  .dr-row .dr-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dr-row .dr-sub{font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .dr-badge{font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap}
+  .dr-badge[data-col="todo"]{background:#f1ebff;color:#7c5cd6}
+  .dr-badge[data-col="doing"]{background:#fff6df;color:#a77a06}
+  .dr-badge[data-col="done"]{background:#e3f8ef;color:#1f8a5c}
+  .dr-empty{font-size:12.5px;color:var(--muted);font-weight:700;text-align:center;padding:14px 0}
+  .dr-sec{font-size:11.5px;color:var(--muted);font-weight:800;margin:10px 2px 4px}
+  @media (max-width:640px){ .stats{grid-template-columns:repeat(2,1fr)} }
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   .chip{display:inline-flex;align-items:center;gap:7px;background:#fbf8ff;border:1px solid #efe8fb;border-radius:999px;
     padding:6px 12px 6px 7px;font-size:12.5px;font-weight:700;color:#5b4a7d;cursor:pointer;transition:.15s}
@@ -301,12 +322,13 @@
       </div>
     </div>
     <div class="stats">
-      <div class="stat"><b id="statWorking">3/4</b><span>일하는 중</span></div>
-      <div class="stat"><b id="statTasks">4</b><span>오늘 맡긴 일</span></div>
-      <div class="stat"><b id="statMine">2</b><span>내 차례</span></div>
-      <div class="stat"><b id="statNotes">0</b><span>협업 메모</span></div>
+      <button class="stat" data-action="drawer" data-kind="working" aria-expanded="false" aria-controls="statDrawer"><b id="statWorking">3/4</b><span>일하는 중</span></button>
+      <button class="stat" data-action="drawer" data-kind="tasks" aria-expanded="false" aria-controls="statDrawer"><b id="statTasks">4</b><span>오늘 맡긴 일</span></button>
+      <button class="stat" data-action="drawer" data-kind="mine" aria-expanded="false" aria-controls="statDrawer"><b id="statMine">2</b><span>내 차례</span></button>
+      <button class="stat" data-action="drawer" data-kind="notes" aria-expanded="false" aria-controls="statDrawer"><b id="statNotes">0</b><span>협업 메모</span></button>
     </div>
     <div class="chips" id="agentChips"></div>
+    <div class="drawer" id="statDrawer" hidden></div>
   </section>
 
   <!-- TABS -->
@@ -1100,7 +1122,7 @@
     var chips = $('#agentChips');
     if (!chips) return;
     chips.innerHTML = state.agents.map(function(a){
-      return '<button class="chip" data-action="edit-agent" data-id="' + esc(a.id) + '">' +
+      return '<button class="chip" data-action="drawer" data-kind="agent" data-id="' + esc(a.id) + '" aria-expanded="' + (drawerKind === 'agent' && drawerAgent === a.id) + '" aria-controls="statDrawer">' +
         '<span class="mini" style="background:' + tint(a.color, .18) + ';border:1px solid ' + tint(a.color, .4) + ';color:' + esc(a.color) + '">' + esc(a.emoji || initialOf(a.name)) + '</span>' +
         esc(a.name) + ' <em>· ' + esc(STATUS[a.status] || '대기') + '</em></button>';
     }).join('');
@@ -1109,6 +1131,78 @@
     if (panel) panel.textContent = 'AI 비서 ' + state.agents.length + '명이 사무실에 있어요';
     var sw = $('#statWorking'); if (sw) sw.textContent = working + '/' + state.agents.length;
     var st = $('#statNotes'); if (st) st.textContent = String(state.messages.length);
+    renderDrawer();
+  }
+
+  /* ───────── 요약 카드 펼침 창 ───────── */
+  var drawerKind = null, drawerAgent = null;
+  function todaysTasks(){
+    var today = state.tasks.filter(function(t){ return sameDay(t.ts, Date.now()); });
+    return today.length ? today : state.tasks;   // 카드 숫자와 같은 기준
+  }
+  function whoName(id){ return id === 'owner' ? ('대표 ' + ownerHonorific()) : authorName(id); }
+  function colName(c){ for (var i = 0; i < COLS.length; i++) if (COLS[i].id === c) return COLS[i].name; return c; }
+  function taskRow(t){
+    return '<button class="dr-row" data-action="drawer-goto" data-tab="board">' +
+      '<span class="dr-badge" data-col="' + esc(t.col) + '">' + esc(colName(t.col)) + '</span>' +
+      '<span class="dr-main">' + esc(t.title) + '</span>' +
+      '<span class="dr-sub">' + esc(whoName(t.who)) + '</span></button>';
+  }
+  function msgRow(m){
+    var one = String(m.text || '').replace(/\s+/g, ' ').trim();
+    return '<button class="dr-row" data-action="drawer-goto" data-tab="chat">' +
+      '<span class="mini" style="background:' + tint(authorColor(m.author), .18) + ';color:' + esc(authorColor(m.author)) + '">' + esc(authorEmoji(m.author)) + '</span>' +
+      '<span class="dr-main"><b>' + esc(whoName(m.author)) + '</b> · ' + esc(one) + '</span>' +
+      '<span class="dr-sub">' + esc(fmtTime(m.ts)) + '</span></button>';
+  }
+  function agentRow(a){
+    var open = state.tasks.filter(function(t){ return t.who === a.id && t.col !== 'done'; }).length;
+    var room = ROOMS.filter(function(r){ return r.id === a.room; })[0];
+    return '<button class="dr-row" data-action="drawer" data-kind="agent" data-id="' + esc(a.id) + '">' +
+      '<span class="mini" style="background:' + tint(a.color, .18) + ';color:' + esc(a.color) + '">' + esc(a.emoji || initialOf(a.name)) + '</span>' +
+      '<span class="dr-main"><b>' + esc(a.name) + '</b> · ' + esc(STATUS[a.status] || '대기') + (room ? ' · ' + esc(room.name) : '') + '</span>' +
+      '<span class="dr-sub">남은 업무 ' + open + '건</span></button>';
+  }
+  function listOrEmpty(rows, empty){ return rows.length ? '<div class="dr-list">' + rows.join('') + '</div>' : '<div class="dr-empty">' + empty + '</div>'; }
+  function renderDrawer(){
+    var box = $('#statDrawer');
+    if (!box) return;
+    $$('button.stat').forEach(function(b){ b.setAttribute('aria-expanded', String(b.dataset.kind === drawerKind)); });
+    if (!drawerKind) { box.hidden = true; box.innerHTML = ''; return; }
+    var title = '', body = '', actions = '';
+    var close = '<button class="btn tiny" data-action="drawer-close" aria-label="닫기">닫기 ✕</button>';
+    if (drawerKind === 'working') {
+      title = '🧑‍💼 직원 근무 현황';
+      body = listOrEmpty(state.agents.map(agentRow), '아직 직원이 없어요');
+      actions = '<button class="btn tiny" data-action="drawer-goto" data-tab="floor">평면도 보기 →</button>';
+    } else if (drawerKind === 'tasks') {
+      var list = todaysTasks().slice().sort(function(a, b){ return COLS.findIndex(function(c){ return c.id === a.col; }) - COLS.findIndex(function(c){ return c.id === b.col; }) || b.ts - a.ts; });
+      title = '📋 맡긴 일 ' + list.length + '건';
+      body = listOrEmpty(list.map(taskRow), '맡긴 일이 없어요');
+      actions = '<button class="btn tiny" data-action="drawer-goto" data-tab="board">업무 보드로 →</button>';
+    } else if (drawerKind === 'mine') {
+      var mine = state.tasks.filter(function(t){ return t.who === 'owner' && t.col !== 'done'; });
+      title = '🙋 대표님 차례 ' + mine.length + '건';
+      body = listOrEmpty(mine.map(taskRow), '지금 대표님이 처리할 일은 없어요 🎉');
+      actions = '<button class="btn tiny" data-action="drawer-goto" data-tab="board">업무 보드로 →</button>';
+    } else if (drawerKind === 'notes') {
+      var recent = state.messages.slice().sort(function(a, b){ return b.ts - a.ts; }).slice(0, 8);
+      title = '💬 최근 협업 메모';
+      body = listOrEmpty(recent.map(msgRow), '아직 메모가 없어요');
+      actions = '<button class="btn tiny" data-action="drawer-goto" data-tab="chat">사내 채팅방으로 →</button>';
+    } else if (drawerKind === 'agent') {
+      var a = agentById(drawerAgent);
+      if (!a) { drawerKind = null; return renderDrawer(); }
+      var tasks = state.tasks.filter(function(t){ return t.who === a.id; }).sort(function(x, y){ return (x.col === 'done') - (y.col === 'done') || y.ts - x.ts; }).slice(0, 8);
+      var msgs = state.messages.filter(function(m){ return m.author === a.id; }).sort(function(x, y){ return y.ts - x.ts; }).slice(0, 4);
+      title = '<span class="mini" style="background:' + tint(a.color, .18) + ';color:' + esc(a.color) + '">' + esc(a.emoji || initialOf(a.name)) + '</span>' +
+        esc(a.name) + ' <small style="color:var(--muted);font-weight:700">' + esc(a.role || '') + ' · ' + esc(STATUS[a.status] || '대기') + '</small>';
+      body = '<div class="dr-sec">맡은 업무</div>' + listOrEmpty(tasks.map(taskRow), '맡은 업무가 없어요') +
+             '<div class="dr-sec">최근 메모</div>' + listOrEmpty(msgs.map(msgRow), '최근 메모가 없어요');
+      actions = '<button class="btn tiny" data-action="edit-agent" data-id="' + esc(a.id) + '">정보 수정</button>';
+    }
+    box.innerHTML = '<div class="dr-head"><div class="dr-title">' + title + '</div><div class="row">' + actions + close + '</div></div>' + body;
+    box.hidden = false;
   }
 
   function renderFloor(){
@@ -1266,11 +1360,12 @@
   }
 
   /* ───────── 탭 ───────── */
-  function showTab(name){
+  function showTab(name, toTabs){
     $$('.tab').forEach(function(t){ t.classList.toggle('active', t.dataset.tab === name); });
     $$('.view').forEach(function(v){ v.classList.toggle('active', v.id === 'view-' + name); });
     if (name === 'settings') renderSettings();
     if (name === 'chat') { var l = $('#chatList'); if (l) l.scrollTop = l.scrollHeight; }
+    if (toTabs) { var tb = $('#tabs'); if (tb) tb.scrollIntoView({behavior:'smooth', block:'start'}); return; }
     window.scrollTo({top:0, behavior:'smooth'});
   }
 
@@ -1445,6 +1540,15 @@
     var a = el.dataset.action;
 
     if (a === 'goto-settings') { showTab('settings'); return; }
+    if (a === 'drawer') {
+      var k = el.dataset.kind, id = el.dataset.id || null;
+      if (drawerKind === k && drawerAgent === id) { drawerKind = null; drawerAgent = null; }
+      else { drawerKind = k; drawerAgent = id; }
+      renderSummaryBits();
+      return;
+    }
+    if (a === 'drawer-close') { drawerKind = null; drawerAgent = null; renderSummaryBits(); return; }
+    if (a === 'drawer-goto') { showTab(el.dataset.tab, true); return; }
     if (a === 'open-agent') { openAgentModal(null); return; }
     if (a === 'edit-agent') { openAgentModal(el.dataset.id); return; }
     if (a === 'modal-close') { closeModal(); return; }
@@ -1616,7 +1720,7 @@
     if (e.target && e.target.id === 'officeName' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
     if (e.target && e.target.id === 'chatInput' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); return; }
     if (e.target && e.target.id === 'taskTitle' && e.key === 'Enter') { e.preventDefault(); addTask(); return; }
-    if (e.key === 'Escape') { closeModal(); }
+    if (e.key === 'Escape') { closeModal(); if (drawerKind) { drawerKind = null; drawerAgent = null; renderSummaryBits(); } }
   });
 
   document.addEventListener('input', function(e){
