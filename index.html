@@ -550,14 +550,31 @@
     };
   }
 
+  // Firebase는 배열을 숫자 키 객체로 돌려줄 때가 있고(다른 AI가 PATCH로 항목을 더한 경우),
+  // 키-값 객체를 보내올 때도 있어서 배열·객체 모두 목록으로 받아준다.
+  function listOf(x){
+    if (Array.isArray(x)) return x;
+    if (x && typeof x === 'object') {
+      return Object.keys(x).sort(function(a, b){
+        var na = Number(a), nb = Number(b);
+        if (!isNaN(na) && !isNaN(nb)) return na - nb;
+        return a < b ? -1 : a > b ? 1 : 0;
+      }).map(function(k){ return x[k]; }).filter(function(v){ return v != null; });
+    }
+    return null;
+  }
+
   function normalizeState(s){
     var d = defaultState();
     if (!s || typeof s !== 'object') return d;
+    var agentsRaw = listOf(s.agents);
+    var messagesRaw = listOf(s.messages);
+    var tasksRaw = listOf(s.tasks);
     var out = {
       v: 1,
       rev: Number(s.rev) || Date.now(),
       office: Object.assign({}, d.office, (s.office && typeof s.office === 'object') ? s.office : {}),
-      agents: Array.isArray(s.agents) && s.agents.length ? s.agents.map(function(a){
+      agents: agentsRaw && agentsRaw.length ? agentsRaw.filter(function(a){ return a && typeof a === 'object'; }).map(function(a){
         return {
           id: a.id || uid('a'),
           name: a.name || 'AI',
@@ -569,10 +586,10 @@
           room: a.room || 'workA'
         };
       }) : d.agents,
-      messages: Array.isArray(s.messages) ? s.messages.map(function(m){
+      messages: messagesRaw ? messagesRaw.filter(function(m){ return m && typeof m === 'object'; }).map(function(m){
         return {id: m.id || uid('m'), author: m.author || 'owner', text: String(m.text || ''), ts: Number(m.ts) || Date.now(), tag: m.tag || ''};
       }) : d.messages,
-      tasks: Array.isArray(s.tasks) ? s.tasks.map(function(t){
+      tasks: tasksRaw ? tasksRaw.filter(function(t){ return t && typeof t === 'object'; }).map(function(t){
         return {
           id: t.id || uid('t'),
           title: String(t.title || ''),
@@ -690,7 +707,7 @@
         var payload = JSON.parse(ev.data || 'null');
         if (!payload || !payload.data) return;
         // 전체 문서가 오면 바로 반영, 일부분만 바뀌었으면(다른 AI가 PATCH) 전체를 다시 받아온다
-        if (Array.isArray(payload.data.agents)) {
+        if (listOf(payload.data.agents)) {
           if (adoptRemote(payload.data)) toast('다른 AI의 작업을 받았어요');
         } else {
           refreshSoon();
@@ -739,7 +756,8 @@
     try { localStorage.setItem(LS_DB, dbUrl); } catch (e) {}
     setSync('connecting', '연결하는 중…');
     dbGet().then(function(remote){
-      if (remote && Array.isArray(remote.agents) && (Number(remote.rev) || 0) >= state.rev) {
+      var remoteAgents = remote ? listOf(remote.agents) : null;
+      if (remote && remoteAgents && remoteAgents.length && (Number(remote.rev) || 0) >= state.rev) {
         state = normalizeState(remote);
         saveLocal();
         renderAll();
