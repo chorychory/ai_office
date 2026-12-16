@@ -690,7 +690,7 @@
         if (!payload || !payload.data) return;
         // 전체 문서가 오면 바로 반영, 일부분만 바뀌었으면(다른 AI가 PATCH) 전체를 다시 받아온다
         if (Array.isArray(payload.data.agents)) {
-          if (adoptRemote(payload.data)) toast('다른 AI의 작업을 받었어요');
+          if (adoptRemote(payload.data)) toast('다른 AI의 작업을 받았어요');
         } else {
           refreshSoon();
         }
