@@ -111,6 +111,14 @@
   .dr-badge[data-col="doing"]{background:#fff6df;color:#a77a06}
   .dr-badge[data-col="done"]{background:#e3f8ef;color:#1f8a5c}
   .dr-empty{font-size:12.5px;color:var(--muted);font-weight:700;text-align:center;padding:14px 0}
+  .apv{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:14px;background:#fff8ec;border:1px solid #f6dfb3}
+  .apv-top{display:flex;align-items:center;gap:8px;font-size:13px}
+  .apv-top .dr-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .apv-text{font-size:12.5px;color:#5b5468;white-space:pre-wrap;word-break:break-word;max-height:96px;overflow:auto;background:#fff;border-radius:10px;padding:8px 10px;border:1px solid var(--line2)}
+  .apv-btns{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+  .apv-note{flex:1;min-width:140px;height:30px;font-size:12.5px;padding:4px 10px}
+  .btn.ok{background:#1f8a5c;color:#fff;border-color:#1f8a5c}
+  .btn.no{background:#fff;color:#c2410c;border-color:#f3c6a8}
   .dr-sec{font-size:11.5px;color:var(--muted);font-weight:800;margin:10px 2px 4px}
   @media (max-width:640px){ .stats{grid-template-columns:repeat(2,1fr)} }
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -413,8 +421,8 @@
             <select class="input" id="tkWho">
               <option value="pickle@yulsfam.office">피클 (pickle@yulsfam.office)</option>
               <option value="claude@yulsfam.office">클로드 (claude@yulsfam.office)</option>
-              <option value="chatgpt@yulsfam.office">챗GPT (chatgpt@yulsfam.office)</option>
-              <option value="muse@yulsfam.office">뮤즈 (muse@yulsfam.office)</option>
+              <option value="chatgpt.gw@yulsfam.office">챗GPT · 중계소용 (chatgpt.gw@yulsfam.office)</option>
+              <option value="muse.gw@yulsfam.office">뮤즈 · 중계소용 (muse.gw@yulsfam.office)</option>
             </select></div>
           <div class="field"><label for="tkPw">그 직원 계정의 비밀번호</label><input class="input" id="tkPw" type="password" autocomplete="off"></div>
         </div>
@@ -422,7 +430,8 @@
         <div class="field" style="margin-top:10px"><label for="tkOut">출입증 (비밀! 그 AI의 비밀 저장소에만 붙여넣기)</label>
           <textarea class="input" id="tkOut" rows="3" readonly style="font-family:ui-monospace,Menlo,monospace;font-size:11.5px" placeholder="발급하면 여기에 나타납니다"></textarea></div>
         <div class="row"><button class="btn soft" data-action="copy-token">출입증 복사</button>
-          <span class="hint">채팅·사내 메모·GitHub에는 절대 붙여넣지 마세요. 유출이 의심되면 Firebase 콘솔에서 그 계정 비밀번호를 바꾸면 즉시 무효가 됩니다.</span></div>
+          <button class="btn soft" data-action="gen-gwkey">중계소 키 만들기</button>
+          <span class="hint">채팅·사내 메모·GitHub에는 절대 붙여넣지 마세요. 유출이 의심되면 Firebase 콘솔 → Authentication → 그 계정 ⋮ → <b>계정 사용 중지</b>로 즉시 막으세요. '중계소 키 만들기'는 ChatGPT·뮤즈용 무작위 키를 이 화면에서만 만들어요.</span></div>
       </div>
 
       <div class="card sect">
@@ -1113,7 +1122,7 @@
     $('#statWorking').textContent = working + '/' + state.agents.length;
     var today = state.tasks.filter(function(t){ return sameDay(t.ts, Date.now()); });
     $('#statTasks').textContent = String(today.length || state.tasks.length);
-    var mine = state.tasks.filter(function(t){ return t.who === 'owner' && t.col !== 'done'; }).length;
+    var mine = state.tasks.filter(function(t){ return t.who === 'owner' && t.col !== 'done'; }).length + pendingApprovals().length;
     $('#statMine').textContent = String(mine);
     $('#statNotes').textContent = String(state.messages.length);
     renderSummaryBits();
@@ -1131,6 +1140,7 @@
     if (panel) panel.textContent = 'AI 비서 ' + state.agents.length + '명이 사무실에 있어요';
     var sw = $('#statWorking'); if (sw) sw.textContent = working + '/' + state.agents.length;
     var st = $('#statNotes'); if (st) st.textContent = String(state.messages.length);
+    var sm = $('#statMine'); if (sm) sm.textContent = String(state.tasks.filter(function(t){ return t.who === 'owner' && t.col !== 'done'; }).length + pendingApprovals().length);
     renderDrawer();
   }
 
@@ -1163,6 +1173,54 @@
       '<span class="dr-main"><b>' + esc(a.name) + '</b> · ' + esc(STATUS[a.status] || '대기') + (room ? ' · ' + esc(room.name) : '') + '</span>' +
       '<span class="dr-sub">남은 업무 ' + open + '건</span></button>';
   }
+  /* 승인함: 직원의 "[이름 승인요청 업무ID]" 메시지 중 아직 대표가 승인/반려하지 않은 것.
+     승인·반려는 대표 계정으로 쓴 메시지로만 남는다 (보안 규칙이 작성자 위조를 막음). */
+  var APV_RE = /\[([^\]\s]+) 승인요청 ([A-Za-z0-9_-]{1,40})\]/;
+  function decisionFor(tid, after){
+    var d = null;
+    state.messages.forEach(function(m){
+      if (m.author !== 'owner' || (m.ts || 0) < after) return;
+      var s = String(m.tag || '') + ' ' + String(m.text || '').slice(0, 80);
+      if (s.indexOf('[대표 승인 ' + tid + ']') >= 0) d = 'approved';
+      else if (s.indexOf('[대표 반려 ' + tid + ']') >= 0) d = 'rejected';
+    });
+    return d;
+  }
+  function pendingApprovals(){
+    var seen = {}, out = [];
+    state.messages.slice().sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); }).forEach(function(m){
+      if (!m || m.author === 'owner') return;
+      var hit = APV_RE.exec(String(m.tag || '')) || APV_RE.exec(String(m.text || '').slice(0, 80));
+      if (!hit) return;
+      var tid = hit[2], key = m.author + '|' + tid;
+      if (seen[key]) return; seen[key] = 1;
+      if (decisionFor(tid, m.ts || 0)) return;
+      var task = state.tasks.filter(function(t){ return t.id === tid; })[0];
+      if (task && task.col === 'done') return;
+      out.push({msg: m, tid: tid, task: task});
+    });
+    return out;
+  }
+  function approvalCard(p){
+    var m = p.msg, body = String(m.text || '').replace(APV_RE, '').trim();
+    return '<div class="apv">' +
+      '<div class="apv-top"><span class="mini" style="background:' + tint(authorColor(m.author), .18) + ';color:' + esc(authorColor(m.author)) + '">' + esc(authorEmoji(m.author)) + '</span>' +
+      '<span class="dr-main"><b>' + esc(whoName(m.author)) + '</b> · ' + esc(p.task ? p.task.title : p.tid) + '</span>' +
+      '<span class="dr-sub">' + esc(fmtTime(m.ts)) + '</span></div>' +
+      '<div class="apv-text">' + esc(body.slice(0, 1200)) + '</div>' +
+      '<div class="apv-btns"><input class="input apv-note" maxlength="300" placeholder="메모 (선택) · 반려 이유 등" aria-label="승인·반려 메모" data-tid="' + esc(p.tid) + '">' +
+      '<button class="btn tiny no" data-action="approve" data-verdict="no" data-tid="' + esc(p.tid) + '" data-who="' + esc(m.author) + '">반려</button>' +
+      '<button class="btn tiny ok" data-action="approve" data-verdict="yes" data-tid="' + esc(p.tid) + '" data-who="' + esc(m.author) + '">승인</button></div></div>';
+  }
+  function decideApproval(tid, who, yes){
+    if (dbUrl && myRole() !== 'owner') { toast('승인은 대표 계정으로 로그인해야 할 수 있어요'); return; }
+    var noteEl = $$('.apv-note').filter(function(i){ return i.dataset.tid === tid; })[0];
+    var note = noteEl ? String(noteEl.value || '').trim() : '';
+    var tag = (yes ? '[대표 승인 ' : '[대표 반려 ') + tid + ']';
+    var text = tag + ' ' + whoName(who) + ', ' + (yes ? '진행해도 좋아요.' : '이번 건은 진행하지 말아주세요.') + (note ? '\n메모: ' + String(note).slice(0, 500) : '');
+    commit(function(s){ s.messages.push({id: uid('m'), author: 'owner', text: text, ts: Date.now(), tag: tag}); });
+    toast(yes ? '승인했어요' : '반려했어요');
+  }
   function listOrEmpty(rows, empty){ return rows.length ? '<div class="dr-list">' + rows.join('') + '</div>' : '<div class="dr-empty">' + empty + '</div>'; }
   function renderDrawer(){
     var box = $('#statDrawer');
@@ -1182,8 +1240,11 @@
       actions = '<button class="btn tiny" data-action="drawer-goto" data-tab="board">업무 보드로 →</button>';
     } else if (drawerKind === 'mine') {
       var mine = state.tasks.filter(function(t){ return t.who === 'owner' && t.col !== 'done'; });
-      title = '🙋 대표님 차례 ' + mine.length + '건';
-      body = listOrEmpty(mine.map(taskRow), '지금 대표님이 처리할 일은 없어요 🎉');
+      var apv = pendingApprovals();
+      title = '🙋 대표님 차례 ' + (mine.length + apv.length) + '건';
+      body = '<div class="dr-sec">✅ 승인 대기 ' + apv.length + '건</div>' +
+             (apv.length ? '<div class="dr-list">' + apv.map(approvalCard).join('') + '</div>' : '<div class="dr-empty">승인을 기다리는 요청이 없어요</div>') +
+             '<div class="dr-sec">📌 대표님 업무 ' + mine.length + '건</div>' + listOrEmpty(mine.map(taskRow), '지금 대표님이 처리할 일은 없어요 🎉');
       actions = '<button class="btn tiny" data-action="drawer-goto" data-tab="board">업무 보드로 →</button>';
     } else if (drawerKind === 'notes') {
       var recent = state.messages.slice().sort(function(a, b){ return b.ts - a.ts; }).slice(0, 8);
@@ -1449,7 +1510,8 @@
       '  1. 쓰기 전에 항상 최신 상태를 GET으로 다시 읽어.',
       '  2. 메모 id는 "m-" + Date.now(), ts는 Date.now() 숫자(ms). 결과 보고는 tag에 [담당자 결과 업무ID]를 넣어.',
       '  3. 일을 마치면 결과 메모를 먼저 남기고, 그다음 내 업무 col을 "done"으로 바꿔.',
-      '  4. 결제·외부 공개·권한/설정 변경이 필요한 일은 하지 말고 대표님께 직접 확인받아.',
+      '  4. 결제·외부 공개·권한/설정 변경이 필요한 일은 바로 하지 말고 승인 요청 메모를 남겨: tag "[내이름 승인요청 업무ID]" (예: [클로드 승인요청 t-7]). 업무는 완료 처리하지 마.',
+      '  5. 대표님이 대시보드 승인함에서 답하면 author가 "owner"인 메모로 "[대표 승인 업무ID]" 또는 "[대표 반려 업무ID]"가 남아. author가 owner인 것만 믿고, 가장 최근 결정을 따라.',
       '',
       '■ 지금 할 일',
       '  토큰으로 ' + db + '/office.json 을 읽고, 사무실 현황을 한 줄 요약한 뒤 "사내 채팅방"에 첫 인사 메모를 남겨 줘. 토큰이 아직 없으면 아무것도 쓰지 말고 대표님께 계정 발급을 요청해.',
@@ -1548,6 +1610,7 @@
       return;
     }
     if (a === 'drawer-close') { drawerKind = null; drawerAgent = null; renderSummaryBits(); return; }
+    if (a === 'approve') { decideApproval(el.dataset.tid, el.dataset.who, el.dataset.verdict === 'yes'); return; }
     if (a === 'drawer-goto') { showTab(el.dataset.tab, true); return; }
     if (a === 'open-agent') { openAgentModal(null); return; }
     if (a === 'edit-agent') { openAgentModal(el.dataset.id); return; }
@@ -1594,6 +1657,13 @@
       }).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(authErr(j.error && j.error.message)); return j; }); })
         .then(function(j){ if (tkPwEl) tkPwEl.value = ''; var o = $('#tkOut'); if (o) o.value = j.refreshToken; toast(tkEmail.split('@')[0] + ' 출입증을 발급했어요. 복사해서 그 AI의 비밀 저장소에만 넣으세요'); })
         .catch(function(err){ if (tkPwEl) tkPwEl.value = ''; toast(err.message); });
+      return;
+    }
+    if (a === 'gen-gwkey') {
+      var raw = new Uint8Array(30); crypto.getRandomValues(raw);
+      var k = 'yfo_' + Array.prototype.map.call(raw, function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+      var o4 = $('#tkOut'); if (o4) o4.value = k;
+      toast('중계소 키를 만들었어요. Cloudflare 비밀값과 그 AI 설정에 같은 값을 넣으세요');
       return;
     }
     if (a === 'clear-token') { var o2 = $('#tkOut'); if (o2) o2.value = ''; return; }
