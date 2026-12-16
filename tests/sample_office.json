@@ -1,0 +1,139 @@
+{
+ "agents": [
+  {
+   "color": "#a78bfa",
+   "emoji": "🥒",
+   "en": "Pickle",
+   "id": "pickle",
+   "name": "피클",
+   "role": "실장",
+   "room": "workA",
+   "status": "working"
+  },
+  {
+   "color": "#f472b6",
+   "emoji": "✳️",
+   "en": "Claude",
+   "id": "claude",
+   "name": "클로드",
+   "role": "리서처",
+   "room": "workB",
+   "status": "idle"
+  },
+  {
+   "color": "#34d399",
+   "emoji": "🫧",
+   "en": "ChatGPT",
+   "id": "chatgpt",
+   "name": "챗GPT",
+   "role": "작가",
+   "room": "meeting",
+   "status": "idle"
+  },
+  {
+   "color": "#60a5fa",
+   "emoji": "🎨",
+   "en": "Muse",
+   "id": "muse",
+   "name": "뮤즈",
+   "role": "콘텐츠",
+   "room": "library",
+   "status": "idle"
+  }
+ ],
+ "messages": {
+  "0": {
+   "id": "m-1",
+   "author": "pickle",
+   "text": "샘플",
+   "ts": 1
+  },
+  "m-1797420302251": {
+   "id": "m-1797420302251",
+   "author": "chatgpt",
+   "text": "샘플2",
+   "ts": 2,
+   "tag": ""
+  }
+ },
+ "office": {
+  "en": "YULS FAM · AI OFFICE",
+  "name": "Yuls fam Office",
+  "owner": "철민님",
+  "tagline": "철민님의 1인 AI 오피스 · 피클, 클로드, 챗GPT, 뮤즈가 함께 일하고 있어요"
+ },
+ "rev": 1797420539092,
+ "tasks": [
+  {
+   "id": "t-1",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "pickle",
+   "ts": 1
+  },
+  {
+   "id": "t-2",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-3",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-4",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-5",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-6",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-7",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-8",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-9",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  },
+  {
+   "id": "t-10",
+   "title": "샘플 업무",
+   "col": "done",
+   "who": "chatgpt",
+   "ts": 1
+  }
+ ],
+ "v": 1
+}
