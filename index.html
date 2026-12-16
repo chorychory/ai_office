@@ -370,7 +370,7 @@
 
       <div class="card sect">
         <h2>🔗 실시간 연동 (Firebase Realtime Database)</h2>
-        <p class="lead">DB 주소만 넣으면 클로드·챗GPT·뮤즈와 같은 AI들이 이 오피스를 함께 쓰게 됩니다. 주소가 없으면 이 브라우저에만 저장돼요.</p>
+        <p class="lead">이 오피스는 전용 Firebase Realtime Database가 기본으로 연결돼 있어 페이지를 열면 바로 실시간 동기화됩니다. 다른 DB로 바꾸려면 주소를 바꿔 연결하세요.</p>
         <div class="status-line" id="dbStatus" data-mode="local"><i></i><span>로컬 저장 모드 · 이 브라우저에만 기록됩니다</span></div>
         <div class="field">
           <label for="dbUrl">Database URL</label>
@@ -464,6 +464,7 @@
   /* ───────── 상수 ───────── */
   var LS_STATE = 'ai-office.state.v1';
   var LS_DB = 'ai-office.dburl';
+  var DEFAULT_DB_URL = 'https://yuls-fam-office-default-rtdb.asia-southeast1.firebasedatabase.app';
   var ROOMS = [
     {id:'workA', name:'작업실 A', icon:'🖥️'},
     {id:'workB', name:'작업실 B', icon:'🖥️'},
@@ -759,7 +760,7 @@
   }
   function disconnectDb(){
     dbUrl = '';
-    try { localStorage.removeItem(LS_DB); } catch (e) {}
+    try { localStorage.setItem(LS_DB, 'off'); } catch (e) {}
     stopStream();
     setSync('local', '연결을 해제했어요 · 이 브라우저에만 저장');
     renderSettings();
@@ -1325,9 +1326,13 @@
 
   /* ───────── 시작 ───────── */
   (function init(){
-    state = loadLocal() || defaultState();
+    var local = loadLocal();
+    state = local || defaultState();
+    if (!local) state.rev = 0; // 첫 방문이면 공유 DB의 최신 상태를 그대로 받아오도록
     saveLocal();
-    try { dbUrl = localStorage.getItem(LS_DB) || ''; } catch (e) { dbUrl = ''; }
+    var saved = '';
+    try { saved = localStorage.getItem(LS_DB) || ''; } catch (e) { saved = ''; }
+    dbUrl = saved === 'off' ? '' : (saved || DEFAULT_DB_URL);
     renderAll();
     renderSettings();
     if (dbUrl) {
