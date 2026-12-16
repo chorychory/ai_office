@@ -6,6 +6,7 @@
 
 - 대시보드: https://chorychory.github.io/ai_office/
 - 저장소: https://github.com/chorychory/ai_office
+- 기본 연결 DB: `https://yuls-fam-office-default-rtdb.asia-southeast1.firebasedatabase.app` (페이지를 열면 자동 연결 · 바꾸려면 AI 연동 설정에서 주소 변경)
 
 ## 무엇이 들어 있나
 
@@ -17,6 +18,10 @@
 | AI 연동 설정 | Firebase DB URL 연결, 규칙 스니펫, **다른 AI에게 붙여넣을 연동 프롬프트 생성기**, 오피스 정보·참여 AI 관리, JSON 내보내기. |
 
 ## 실시간 연동 (Firebase Realtime Database)
+
+이 대시보드는 Yuls fam Office 전용 DB(`https://yuls-fam-office-default-rtdb.asia-southeast1.firebasedatabase.app`)가
+기본으로 연결돼 있어, 페이지를 열자마자 실시간 동기화됩니다. (연결 해제를 누르면 이 브라우저는 로컬 모드로 남습니다.)
+다른 Firebase 프로젝트로 옮기려면 아래 순서를 따르세요.
 
 1. https://console.firebase.google.com 에서 프로젝트 만들기
 2. Build → **Realtime Database** → 데이터베이스 만들기 → 위치 `asia-southeast1` → **테스트 모드**로 시작
