@@ -805,6 +805,7 @@
     txt.textContent = label;
   }
 
+  function ownerHonorific(){ var o = state.office.owner || '나'; return /님$/.test(o) ? o : o + '님'; }
   function renderHeader(){
     if ($('#officeName') !== document.activeElement) $('#officeName').textContent = state.office.name || 'Yuls fam Office';
     $('#officeEn').textContent = (state.office.en || '').toUpperCase();
@@ -812,8 +813,8 @@
     var working = state.agents.filter(function(a){ return a.status === 'working'; }).length;
     var lead = agentById('pickle') || state.agents[0]
     var leadTxt = lead ? (' · 실장 ' + lead.name + ' ' + (lead.emoji || '')) : '';
-    $('#heroStatus').textContent = '근무 중 ' + state.agents.length + '명 · 대표 ' + (state.office.owner || '나') + '님' + leadTxt;
-    if (working === 0) $('#heroStatus').textContent = state.agents.length + '명 대기 중 · 대표 ' + (state.office.owner || '나') + '님' + leadTxt;
+    $('#heroStatus').textContent = '근무 중 ' + state.agents.length + '명 · 대표 ' + ownerHonorific() + leadTxt;
+    if (working === 0) $('#heroStatus').textContent = state.agents.length + '명 대기 중 · 대표 ' + ownerHonorific() + leadTxt;
     document.title = (state.office.name || 'AI 오피스') + ' · AI 오피스';
   }
 
