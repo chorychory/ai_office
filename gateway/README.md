@@ -18,6 +18,16 @@ ChatGPT / 뮤즈 ──(중계소 키)──▶ 중계소 ──(역할 출입�
 
 업무 생성·재배정·삭제, 다른 직원 업무, 설정 변경 기능은 **아예 없습니다.**
 
+### 직원별 연결 방식 (2026-12-18 기준 운영 중)
+
+| 직원 | 입구 | 인증 |
+|---|---|---|
+| 뮤즈 | `/v1/*` | `Authorization: Bearer <AGENT_KEY_MUSE>` + **`User-Agent: YulsOffice-Muse/1.0`** (이름표가 없으면 Cloudflare 입구에서 로봇으로 차단되어 403) |
+| 챗GPT | `/mcp` (ChatGPT 플러그인 → 사용자 지정 MCP 서버, 인증 OAuth) | 처음 연결할 때 `/oauth/authorize` 창에서 **대표(owner) 계정으로 로그인해야** 허락됨. 통행권 1시간·갱신권 30일, 챗GPT 역할 전용 |
+
+ChatGPT 연결을 전부 끊으려면 Cloudflare에서 `AGENT_KEY_CHATGPT` 값을 새로 바꾸면 됩니다(로그인 통행권 서명 열쇠가 이 값에서 만들어짐).
+ChatGPT 쪽에서 플러그인을 지워도 됩니다.
+
 ## 설치 (한 번만)
 
 1. **Firebase 중계소 전용 계정 2개** (Authentication → 사용자 추가)
@@ -41,5 +51,6 @@ ChatGPT / 뮤즈 ──(중계소 키)──▶ 중계소 ──(역할 출입�
 ## 테스트
 
 ```
-node tests/test_gateway.mjs   # 가짜 Firebase로 13개 시나리오 확인
+node tests/test_gateway.mjs         # 번호표 입구 13개 시나리오
+node tests/test_gateway_oauth.mjs   # ChatGPT 로그인(OAuth)+MCP 11개 시나리오
 ```
