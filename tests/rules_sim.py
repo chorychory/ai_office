@@ -40,6 +40,9 @@ class Snap:
         v = self._get()
         return isinstance(v, (int, float)) and not isinstance(v, bool)
 
+    def isBoolean(self):
+        return isinstance(self._get(), bool)
+
     def hasChildren(self, keys):
         v = self._get()
         return isinstance(v, dict) and all(k in v for k in keys)

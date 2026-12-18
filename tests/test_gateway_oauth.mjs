@@ -129,4 +129,10 @@ await t("변조된 통행권 거부, 열쇠 교체 시 전부 무효", async () 
   const r = await worker.fetch(new Request(O + "/mcp", { method: "POST", headers: { Authorization: "Bearer " + tj.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), env2);
   assert.equal(r.status, 401);
 });
-console.log(`\n${n}/11 통과`);
+await t("긴급 정지 중엔 MCP 도구도 멈춤", async () => {
+  const { tj } = await fullLogin();
+  store.control = { halt: true };
+  const r = await (await rpc(tj.access_token, "tools/call", { name: "list_my_tasks", arguments: {} })).json();
+  assert.equal(r.result.isError, true); assert.match(r.result.content[0].text, /긴급 정지/);
+});
+console.log(`\n${n}/12 통과`);

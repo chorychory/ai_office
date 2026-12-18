@@ -69,4 +69,30 @@ for name, uid, p, exp in reads:
     ok = can_read(rules, root0, uid, p)
     mark = 'PASS' if ok == exp else 'FAIL'; fail += mark == 'FAIL'
     print(f'{mark}  {name:38s} 기대={"허용" if exp else "거부"} 결과={"허용" if ok else "거부"}')
-print('FAILURES', fail, '/', len(cases) + len(reads))
+# ---- 긴급 정지 / 직원별 정지 ----
+import copy as _c
+halted = _c.deepcopy(root0); halted['office']['control'] = {'halt': True, 'at': NOW, 'by': 'owner'}
+claude_off = _c.deepcopy(root0); claude_off['office']['control'] = {'halt': False, 'off': {'claude': True}}
+stop_cases = [
+ ('정지 중: 클로드 메시지 차단', halted, 'U_CLAUDE', {'office/messages/m-z': msg('claude', 'x', 'm-z')}, False),
+ ('정지 중: 클로드 업무 done 차단', halted, 'U_CLAUDE', {f'office/tasks/{T}/col': 'done'}, False),
+ ('정지 중: 피클 업무 생성 차단', halted, 'U_PICKLE', {'office/tasks/t-200': {'id': 't-200', 'title': 'x', 'col': 'todo', 'who': 'claude', 'ts': NOW}}, False),
+ ('정지 중: 직원 rev 차단', halted, 'U_MUSE', {'office/rev': NOW}, False),
+ ('정지 중: 직원 상태 변경 차단', halted, 'U_CLAUDE', {'office/agents/1/status': 'idle'}, False),
+ ('정지 중: 대표 메시지 허용', halted, 'U_OWNER', {'office/messages/m-z': msg('owner', '재개 전 점검', 'm-z'), 'office/rev': NOW}, True),
+ ('정지 중: 대표 업무 수정 허용', halted, 'U_OWNER', {f'office/tasks/{T}/col': 'doing'}, True),
+ ('대표가 정지 해제', halted, 'U_OWNER', {'office/control/halt': False}, True),
+ ('피클이 정지 해제 시도 차단', halted, 'U_PICKLE', {'office/control/halt': False}, False),
+ ('클로드가 정지 버튼 누르기 차단', root0, 'U_CLAUDE', {'office/control/halt': True}, False),
+ ('정지값 문자열 차단', root0, 'U_OWNER', {'office/control/halt': 'yes'}, False),
+ ('control 임의 필드 차단', root0, 'U_OWNER', {'office/control/evil': 1}, False),
+ ('직원별 정지: 클로드 차단', claude_off, 'U_CLAUDE', {'office/messages/m-z': msg('claude', 'x', 'm-z')}, False),
+ ('직원별 정지: 뮤즈는 허용', claude_off, 'U_MUSE', {'office/messages/m-z': msg('muse', 'x', 'm-z')}, True),
+ ('직원별 정지: 모르는 역할 키 차단', root0, 'U_OWNER', {'office/control/off/owner': True}, False),
+ ('평상시: 클로드 메시지 허용', root0, 'U_CLAUDE', {'office/messages/m-z': msg('claude', 'x', 'm-z')}, True),
+]
+for name, base, uid, upd, exp in stop_cases:
+    ok, why, _ = apply(rules, base, uid, upd)
+    mark = 'PASS' if ok == exp else 'FAIL'; fail += mark == 'FAIL'
+    print(f'{mark}  {name:38s} 기대={"허용" if exp else "거부"} 결과={"허용" if ok else "거부"} ({why})')
+print('FAILURES', fail, '/', len(cases) + len(reads) + len(stop_cases))

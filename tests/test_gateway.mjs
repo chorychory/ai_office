@@ -173,4 +173,15 @@ await t("분당 30회 제한", async () => {
   for (let i = 0; i < 31; i++) last = await fresh.default.fetch(new Request("https://gw.test/v1/tasks", { headers: { Authorization: "Bearer " + KEY_GPT } }), env);
   assert.equal(last.status, 429);
 });
-console.log(`\n${n}/13 통과`);
+await t("긴급 정지 중엔 423, 직원별 정지는 해당 직원만", async () => {
+  store.control = { halt: true };
+  const r = await call("GET", "/v1/tasks", { key: KEY_GPT });
+  assert.equal(r.status, 423);
+  const before = JSON.stringify(store.tasks);
+  assert.equal((await call("POST", "/v1/report", { key: KEY_GPT, body: { taskId: "t-g1", text: "x" } })).status, 423);
+  assert.equal(JSON.stringify(store.tasks), before);
+  store.control = { halt: false, off: { muse: true } };
+  assert.equal((await call("GET", "/v1/tasks", { key: KEY_MUSE })).status, 423);
+  assert.equal((await call("GET", "/v1/tasks", { key: KEY_GPT })).status, 200);
+});
+console.log(`\n${n}/14 통과`);
