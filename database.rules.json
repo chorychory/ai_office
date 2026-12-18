@@ -2,7 +2,6 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "roles": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -10,66 +9,117 @@
         ".validate": "newData.val() === 'owner' || newData.val() === 'pickle' || newData.val() === 'claude' || newData.val() === 'chatgpt' || newData.val() === 'muse'"
       }
     },
-
     "office": {
       ".read": "auth != null && root.child('roles').child(auth.uid).exists()",
-
       "rev": {
-        ".write": "auth != null && root.child('roles').child(auth.uid).exists()",
+        ".write": "auth != null && root.child('roles').child(auth.uid).val() !== null && (root.child('roles').child(auth.uid).val() === 'owner' || (root.child('office').child('control').child('halt').val() !== true && root.child('office').child('control').child('off').child(root.child('roles').child(auth.uid).val()).val() !== true))",
         ".validate": "newData.isNumber()"
       },
       "v": {
         ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'owner'"
       },
-
       "office": {
         ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'owner'",
         ".validate": "newData.hasChildren(['name'])",
-        "name":    { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "en":      { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "owner":   { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "tagline": { ".validate": "newData.isString() && newData.val().length <= 200" }
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "en": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "owner": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "tagline": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        }
       },
-
       "agents": {
         ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'owner'",
         "$a": {
           "status": {
-            ".write": "auth != null && root.child('roles').child(auth.uid).val() === data.parent().child('id').val()",
+            ".write": "(auth != null && root.child('roles').child(auth.uid).val() === data.parent().child('id').val()) && (root.child('office').child('control').child('halt').val() !== true && root.child('office').child('control').child('off').child(root.child('roles').child(auth.uid).val()).val() !== true)",
             ".validate": "newData.val() === 'working' || newData.val() === 'done' || newData.val() === 'idle'"
           },
           "room": {
-            ".write": "auth != null && root.child('roles').child(auth.uid).val() === data.parent().child('id').val()",
+            ".write": "(auth != null && root.child('roles').child(auth.uid).val() === data.parent().child('id').val()) && (root.child('office').child('control').child('halt').val() !== true && root.child('office').child('control').child('off').child(root.child('roles').child(auth.uid).val()).val() !== true)",
             ".validate": "newData.isString() && newData.val().length <= 20"
           }
         }
       },
-
       "tasks": {
         ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'owner'",
         "$k": {
-          ".write": "auth != null && newData.exists() && (root.child('roles').child(auth.uid).val() === 'pickle' || (data.exists() && data.child('who').val() === root.child('roles').child(auth.uid).val() && newData.child('who').val() === data.child('who').val() && newData.child('id').val() === data.child('id').val() && newData.child('title').val() === data.child('title').val() && newData.child('desc').val() === data.child('desc').val() && newData.child('detail').val() === data.child('detail').val()))",
+          ".write": "(auth != null && newData.exists() && (root.child('roles').child(auth.uid).val() === 'pickle' || (data.exists() && data.child('who').val() === root.child('roles').child(auth.uid).val() && newData.child('who').val() === data.child('who').val() && newData.child('id').val() === data.child('id').val() && newData.child('title').val() === data.child('title').val() && newData.child('desc').val() === data.child('desc').val() && newData.child('detail').val() === data.child('detail').val()))) && (root.child('office').child('control').child('halt').val() !== true && root.child('office').child('control').child('off').child(root.child('roles').child(auth.uid).val()).val() !== true)",
           ".validate": "newData.hasChildren(['id', 'title', 'col', 'who'])",
-          "id":    { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "title": { ".validate": "newData.isString() && newData.val().length <= 200" },
-          "col":   { ".validate": "newData.val() === 'todo' || newData.val() === 'doing' || newData.val() === 'done'" },
-          "who":   { ".validate": "newData.val() === 'owner' || newData.val() === 'pickle' || newData.val() === 'claude' || newData.val() === 'chatgpt' || newData.val() === 'muse'" },
-          "ts":    { ".validate": "newData.isNumber()" },
-          "desc":   { ".validate": "newData.isString() && newData.val().length <= 4000" },
-          "detail": { ".validate": "newData.isString() && newData.val().length <= 4000" }
+          "id": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "col": {
+            ".validate": "newData.val() === 'todo' || newData.val() === 'doing' || newData.val() === 'done'"
+          },
+          "who": {
+            ".validate": "newData.val() === 'owner' || newData.val() === 'pickle' || newData.val() === 'claude' || newData.val() === 'chatgpt' || newData.val() === 'muse'"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          },
+          "desc": {
+            ".validate": "newData.isString() && newData.val().length <= 4000"
+          },
+          "detail": {
+            ".validate": "newData.isString() && newData.val().length <= 4000"
+          }
         }
       },
-
       "messages": {
         "$m": {
-          ".write": "auth != null && ((!data.exists() && newData.child('author').val() === root.child('roles').child(auth.uid).val()) || (!newData.exists() && root.child('roles').child(auth.uid).val() === 'owner'))",
+          ".write": "auth != null && ((!data.exists() && newData.child('author').val() === root.child('roles').child(auth.uid).val() && (root.child('roles').child(auth.uid).val() === 'owner' || (root.child('office').child('control').child('halt').val() !== true && root.child('office').child('control').child('off').child(root.child('roles').child(auth.uid).val()).val() !== true))) || (!newData.exists() && root.child('roles').child(auth.uid).val() === 'owner'))",
           ".validate": "newData.hasChildren(['author', 'text', 'ts'])",
-          "id":     { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "author": { ".validate": "newData.isString()" },
-          "tag":    { ".validate": "newData.isString() && newData.val().length <= 60" },
-          "text":   { ".validate": "newData.isString() && newData.val().length <= 6000" },
-          "ts":     { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
-          "$other": { ".validate": false }
+          "id": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "author": {
+            ".validate": "newData.isString()"
+          },
+          "tag": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 6000"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "control": {
+        ".write": "auth != null && root.child('roles').child(auth.uid).val() === 'owner'",
+        "halt": {
+          ".validate": "newData.isBoolean()"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "off": {
+          "$role": {
+            ".validate": "newData.isBoolean() && ($role === 'pickle' || $role === 'claude' || $role === 'chatgpt' || $role === 'muse')"
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

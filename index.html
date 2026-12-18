@@ -64,6 +64,12 @@
     box-shadow:0 8px 18px -16px rgba(90,50,150,.8)}
   .dot-live{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.18);animation:pulse 2.4s infinite}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(52,211,153,.20)}50%{box-shadow:0 0 0 7px rgba(52,211,153,.06)}}
+  .halt-btn{border:1px solid #f3b4a8;background:#fff3f0;color:#b42318;font-weight:800;border-radius:999px;padding:7px 12px;font-size:12.5px;cursor:pointer}
+  .halt-btn[data-armed="1"]{background:#b42318;color:#fff;border-color:#b42318}
+  .halt-btn[data-on="1"]{background:#1f8a5c;color:#fff;border-color:#1f8a5c}
+  .halt-banner{margin:12px 0 0;padding:12px 16px;border-radius:16px;background:#fff1ee;border:1px solid #f3b4a8;color:#8a1c11;font-weight:700;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .halt-banner small{font-weight:500;color:#9a4a3f}
+  .halt-banner[hidden]{display:none}
   .hero-tools{position:absolute;right:24px;top:24px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;z-index:2}
   .sync-chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;color:#6a5a8c;
     background:rgba(255,255,255,.85);border:1px solid #f0e9fb;border-radius:999px;padding:7px 12px;cursor:pointer}
@@ -304,8 +310,10 @@
 <main class="wrap">
 
   <!-- HERO -->
+  <div class="halt-banner" id="haltBanner" role="alert" hidden></div>
   <header class="card hero">
     <div class="hero-tools">
+      <button class="halt-btn" id="haltBtn" data-action="toggle-halt" hidden title="대표 전용: 모든 AI 직원의 쓰기를 즉시 막아요">🛑 전체 정지</button>
       <button class="sync-chip" id="syncChip" data-mode="local" data-action="goto-settings" title="AI 연동 설정 열기"><i></i><span id="syncText">로컬 저장</span></button>
       <button class="btn soft" data-action="open-agent">+ 새 AI 초대</button>
     </div>
@@ -754,9 +762,19 @@
           who: t.who || 'owner',
           ts: Number(t.ts) || 0
         }), e[0]);
-      }) : d.tasks
+      }) : d.tasks,
+      control: normControl(s.control)
     };
     return out;
+  }
+
+  /* 긴급 정지 상태: DB의 office/control (대표만 쓸 수 있음, 규칙이 직원 쓰기를 막음) */
+  var STOPPABLE = ['pickle', 'claude', 'chatgpt', 'muse'];
+  function normControl(c){
+    c = (c && typeof c === 'object') ? c : {};
+    var off = {};
+    STOPPABLE.forEach(function(r){ if (c.off && c.off[r] === true) off[r] = true; });
+    return {halt: c.halt === true, at: Number(c.at) || 0, off: off};
   }
 
   /* ───────── 저장소 ───────── */
@@ -1140,6 +1158,7 @@
     if (panel) panel.textContent = 'AI 비서 ' + state.agents.length + '명이 사무실에 있어요';
     var sw = $('#statWorking'); if (sw) sw.textContent = working + '/' + state.agents.length;
     var st = $('#statNotes'); if (st) st.textContent = String(state.messages.length);
+    renderHalt();
     var sm = $('#statMine'); if (sm) sm.textContent = String(state.tasks.filter(function(t){ return t.who === 'owner' && t.col !== 'done'; }).length + pendingApprovals().length);
     renderDrawer();
   }
@@ -1261,6 +1280,10 @@
       body = '<div class="dr-sec">맡은 업무</div>' + listOrEmpty(tasks.map(taskRow), '맡은 업무가 없어요') +
              '<div class="dr-sec">최근 메모</div>' + listOrEmpty(msgs.map(msgRow), '최근 메모가 없어요');
       actions = '<button class="btn tiny" data-action="edit-agent" data-id="' + esc(a.id) + '">정보 수정</button>';
+      if (dbUrl && myRole() === 'owner' && STOPPABLE.indexOf(a.id) >= 0) {
+        var isOff = !!(state.control && state.control.off && state.control.off[a.id]);
+        actions = '<button class="btn tiny' + (isOff ? ' ok' : ' no') + '" data-action="toggle-agent-off" data-id="' + esc(a.id) + '">' + (isOff ? '▶ 자동 작업 켜기' : '⏸ 자동 작업 끄기') + '</button>' + actions;
+      }
     }
     box.innerHTML = '<div class="dr-head"><div class="dr-title">' + title + '</div><div class="row">' + actions + close + '</div></div>' + body;
     box.hidden = false;
@@ -1411,8 +1434,68 @@
     if (span) span.textContent = txt;
   }
 
+  var haltArmed = 0;
+  function renderHalt(){
+    if (state && !state.control) state.control = normControl();
+    var c = (state && state.control) || {halt:false, off:{}};
+    var isOwner = !!dbUrl && myRole() === 'owner';
+    var btn = $('#haltBtn');
+    if (btn) {
+      btn.hidden = !isOwner;
+      btn.dataset.on = c.halt ? '1' : '0';
+      btn.dataset.armed = (!c.halt && haltArmed > Date.now()) ? '1' : '0';
+      btn.textContent = c.halt ? '▶ 정지 해제' : (btn.dataset.armed === '1' ? '정말 정지? 한 번 더' : '🛑 전체 정지');
+    }
+    var ban = $('#haltBanner');
+    if (ban) {
+      var offs = STOPPABLE.filter(function(r){ return c.off && c.off[r]; }).map(function(r){ return authorName(r); });
+      if (c.halt) {
+        ban.innerHTML = '🛑 긴급 정지 중 — AI 직원들의 쓰기가 모두 막혀 있어요 <small>' + esc(c.at ? fmtTime(c.at) + '부터' : '') + '</small>' +
+          (isOwner ? ' <button class="btn tiny" data-action="toggle-halt">정지 해제</button>' : '');
+        ban.hidden = false;
+      } else if (offs.length) {
+        ban.innerHTML = '⏸ 자동 작업 꺼짐: ' + esc(offs.join(', ')) + ' <small>대표님이 켜기 전까지 이 직원은 쓰기가 막혀요</small>';
+        ban.hidden = false;
+      } else { ban.hidden = true; ban.innerHTML = ''; }
+    }
+  }
+  function controlPatch(up, okMsg){
+    if (!dbUrl || myRole() !== 'owner') { toast('대표 계정으로 로그인해야 할 수 있어요'); return; }
+    up.rev = Date.now();
+    getToken().then(function(t){
+      return fetch(endpoint(t), {method:'PATCH', mode:'cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(up)});
+    }).then(function(r){
+      if (!r.ok) throw httpErr(r);
+      Object.keys(up).forEach(function(k){
+        var m = /^control\/(halt|at)$/.exec(k), o = /^control\/off\/(\w+)$/.exec(k);
+        if (m) state.control[m[1]] = up[k];
+        if (o) { if (up[k]) state.control.off[o[1]] = true; else delete state.control.off[o[1]]; }
+      });
+      if (synced) synced.control = JSON.parse(JSON.stringify(state.control));
+      saveLocal(); renderHalt(); renderDrawer();
+      toast(okMsg);
+    }).catch(function(err){ toast('변경하지 못했어요: ' + (err && err.message || err)); });
+  }
+  function toggleHalt(){
+    var c = state.control || {};
+    if (c.halt) { controlPatch({'control/halt': false, 'control/at': Date.now()}, '정지를 해제했어요'); return; }
+    if (haltArmed > Date.now()) {
+      haltArmed = 0;
+      controlPatch({'control/halt': true, 'control/at': Date.now(), 'control/by': 'owner'}, '모든 AI 직원을 멈췄어요');
+      return;
+    }
+    haltArmed = Date.now() + 4000; renderHalt();
+    setTimeout(renderHalt, 4100);
+  }
+  function toggleAgentOff(id){
+    if (STOPPABLE.indexOf(id) < 0) return;
+    var off = !!(state.control.off && state.control.off[id]);
+    controlPatch(off ? {['control/off/' + id]: null} : {['control/off/' + id]: true}, off ? authorName(id) + ' 자동 작업을 켰어요' : authorName(id) + ' 자동 작업을 껐어요');
+  }
+
   function renderAll(){
     renderSync();
+    renderHalt();
     renderHeader();
     renderSummary();
     renderFloor();
@@ -1610,6 +1693,8 @@
       return;
     }
     if (a === 'drawer-close') { drawerKind = null; drawerAgent = null; renderSummaryBits(); return; }
+    if (a === 'toggle-halt') { toggleHalt(); return; }
+    if (a === 'toggle-agent-off') { toggleAgentOff(el.dataset.id); return; }
     if (a === 'approve') { decideApproval(el.dataset.tid, el.dataset.who, el.dataset.verdict === 'yes'); return; }
     if (a === 'drawer-goto') { showTab(el.dataset.tab, true); return; }
     if (a === 'open-agent') { openAgentModal(null); return; }
