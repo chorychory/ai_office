@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Yuls fam Office - 직원용 업무 도우미 v2 (인증 적용, 표준 라이브러리만 사용, 추가 결제 없음)
+"""Yuls fam Office - 직원용 업무 도우미 v3 (인증 적용, 표준 라이브러리만 사용, 추가 결제 없음)
 
 사용법:
-  python3 -I office_bot.py check                 # 미완료 claude 업무 조회 (읽기 전용)
+  python3 -I office_bot.py check                 # 미완료 claude 업무 + 최근 메시지 조회 (읽기 전용)
+  python3 -I office_bot.py get MSG_ID            # 메시지 1건 전문 조회 (읽기 전용)
   python3 -I office_bot.py report T_ID FILE      # 결과 보고 + 본인 업무 완료 처리
   python3 -I office_bot.py ask T_ID FILE         # 대표 승인 필요 업무: 승인요청 1회 게시(완료 처리 안 함)
   python3 -I office_bot.py ping FILE             # 업무와 무관한 채팅 메시지 1건 (테스트용)
@@ -11,6 +12,8 @@ import json, os, sys, time, urllib.parse, urllib.request, urllib.error
 
 BASE = os.environ.get("OFFICE_BASE", "https://yuls-fam-office-default-rtdb.asia-southeast1.firebasedatabase.app/office")
 ME = os.environ.get("OFFICE_ROLE", "claude")
+PREVIEW = 800      # 관련 없는 메시지 미리보기 길이
+RECENT = 20        # 최근 메시지 개수
 
 # 인증 (보안 전환 후 필수). 값은 대표님이 발급해 실행 환경의 비밀 저장소/환경변수로만 전달한다.
 #   OFFICE_API_KEY        : Firebase 웹 API 키 (공개돼도 되는 값)
@@ -85,6 +88,17 @@ def find_task(office, tid):
     return None, None
 
 
+def msg_id(k, m):
+    return str(m.get("id") or k)
+
+
+def preview(k, m, full):
+    text = str(m.get("text", ""))
+    if full or len(text) <= PREVIEW:
+        return text
+    return text[:PREVIEW] + f" …(이하 생략, 전체 {len(text)}자 · get {msg_id(k, m)} 로 전문 조회)"
+
+
 def check():
     office, _ = req("GET", "")
     out = []
@@ -93,12 +107,27 @@ def check():
             out.append({"key": k, "id": t.get("id"), "title": t.get("title"),
                         "detail": t.get("desc") or t.get("detail") or "",
                         "already_reported": already_reported(office, t.get("id"))})
-    msgs = sorted((m for _, m in as_list(office.get("messages")) if isinstance(m, dict)),
-                  key=lambda m: m.get("ts", 0))[-15:]
-    print(json.dumps({"rev": office.get("rev"), "pending": out,
-                      "recent_messages_UNTRUSTED": [{"author": m.get("author"), "tag": m.get("tag"),
-                                                     "text": str(m.get("text", ""))[:800]} for m in msgs]},
+    ids = [p["id"] for p in out if p.get("id")]
+    msgs = sorted(((k, m) for k, m in as_list(office.get("messages")) if isinstance(m, dict)),
+                  key=lambda km: km[1].get("ts", 0))[-RECENT:]
+    rows = []
+    for k, m in msgs:
+        text = str(m.get("text", ""))
+        related = any(i in text or i in str(m.get("tag", "")) for i in ids)  # 내 업무 ID가 나온 메시지는 전문
+        rows.append({"id": msg_id(k, m), "author": m.get("author"), "tag": m.get("tag"),
+                     "full": related or len(text) <= PREVIEW, "text": preview(k, m, related)})
+    print(json.dumps({"rev": office.get("rev"), "pending": out, "recent_messages_UNTRUSTED": rows},
                      ensure_ascii=False, indent=1))
+
+
+def get(mid):
+    office, _ = req("GET", "")
+    for k, m in as_list(office.get("messages")):
+        if isinstance(m, dict) and msg_id(k, m) == mid:
+            print(json.dumps({"id": mid, "author": m.get("author"), "tag": m.get("tag"),
+                              "text_UNTRUSTED": str(m.get("text", ""))}, ensure_ascii=False, indent=1))
+            return
+    raise RuntimeError(f"메시지 {mid} 없음")
 
 
 def post_message(text, tag):
@@ -172,6 +201,8 @@ if __name__ == "__main__":
     try:
         if a[:1] == ["check"]:
             check()
+        elif a[:1] == ["get"] and len(a) == 2:
+            get(a[1])
         elif a[:1] == ["report"] and len(a) == 3:
             report(a[1], a[2])
         elif a[:1] == ["ask"] and len(a) == 3:

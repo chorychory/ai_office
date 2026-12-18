@@ -99,7 +99,7 @@ await t("대표 로그인 → 토큰 → MCP 초기화·도구 목록", async ()
   const note = await call("POST", "/mcp", { headers: { "Content-Type": "application/json", Authorization: "Bearer " + tj.access_token }, body: { jsonrpc: "2.0", method: "notifications/initialized" } });
   assert.equal(note.status, 202);
   const tl = await (await rpc(tj.access_token, "tools/list", {})).json();
-  assert.deepEqual(tl.result.tools.map((x) => x.name), ["list_my_tasks", "report_result", "request_approval", "check_approval"]);
+  assert.deepEqual(tl.result.tools.map((x) => x.name), ["list_my_tasks", "report_result", "request_approval", "get_message", "check_approval"]);
 });
 await t("MCP로 업무 보기·보고 (챗GPT 역할로만)", async () => {
   const { tj } = await fullLogin();

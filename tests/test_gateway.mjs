@@ -162,6 +162,28 @@ await t("출입증 사용 중지 → 503, 비밀값 노출 없음", async () => 
   assert.equal(r.status, 503);
   for (const s of [KEY_MUSE, "rt-muse", "fake-api"]) assert.ok(!txt.includes(s), "응답에 비밀값: " + s);
 });
+await t("내 업무 관련 메모는 전문, 나머지는 생략 표시 + 메모 전문 조회", async () => {
+  const fresh = await import("../gateway/worker.js?msg=" + Date.now());
+  const go = async (path) => { const r = await fresh.default.fetch(new Request("https://gw.test" + path, { headers: { Authorization: "Bearer " + KEY_MUSE } }), env); return { status: r.status, j: await r.json() }; };
+  const long = "가".repeat(1500);
+  store.messages.m2 = { id: "m-2", author: "chatgpt", text: "[원고 t-m1 선행] " + long + " 찾을 그림: 종·별", ts: 6 };
+  store.messages.m3 = { id: "m-3", author: "pickle", text: "관련 없음 " + long + " 끝부분", ts: 7 };
+  const r = await go("/v1/tasks");
+  assert.equal(r.status, 200);
+  const m2 = r.j.recentMessages_UNTRUSTED.find((m) => m.id === "m-2");
+  const m3 = r.j.recentMessages_UNTRUSTED.find((m) => m.id === "m-3");
+  assert.equal(m2.full, true); assert.ok(m2.text.endsWith("찾을 그림: 종·별"));
+  assert.equal(m3.full, false); assert.ok(m3.text.includes("이하 생략, 전체")); assert.ok(!m3.text.includes("끝부분"));
+  const g = await go("/v1/message?id=m-3");
+  assert.equal(g.status, 200); assert.ok(g.j.text_UNTRUSTED.endsWith("끝부분"));
+  assert.equal((await go("/v1/message?id=m-없음")).status, 400);
+  assert.equal((await go("/v1/message?id=m-404")).status, 404);
+});
+await t("메모 조회도 키 필요 + 쓰기 없음", async () => {
+  const before = JSON.stringify(store);
+  assert.equal((await call("GET", "/v1/message?id=m1")).status, 401);
+  assert.equal(JSON.stringify(store), before);
+});
 await t("등록 안 된 키 슬롯은 비활성", async () => {
   const e2 = { ...env, AGENT_KEY_MUSE: "" };
   const r = await worker.fetch(new Request("https://gw.test/v1/tasks", { headers: { Authorization: "Bearer " + KEY_MUSE } }), e2);
@@ -184,4 +206,4 @@ await t("긴급 정지 중엔 423, 직원별 정지는 해당 직원만", async 
   assert.equal((await call("GET", "/v1/tasks", { key: KEY_MUSE })).status, 423);
   assert.equal((await call("GET", "/v1/tasks", { key: KEY_GPT })).status, 200);
 });
-console.log(`\n${n}/14 통과`);
+console.log(`\n${n}/16 통과`);
