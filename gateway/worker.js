@@ -145,7 +145,12 @@ const tags = (role, tid) => ({
 });
 
 async function readOffice(env, role) {
-  return (await db(env, role, "GET", "")).data || {};
+  const office = (await db(env, role, "GET", "")).data || {};
+  // 대표의 긴급 정지 / 직원별 정지: 규칙이 쓰기를 막지만, 중계소는 읽기·작업 시작 자체를 멈춘다.
+  const c = office.control || {};
+  if (c.halt === true) throw fail(423, "대표님이 긴급 정지를 켜 두었어요. 아무 작업도 하지 말고 기다리세요.");
+  if (c.off && c.off[role] === true) throw fail(423, `대표님이 ${ROLES[role].name} 자동 작업을 꺼 두었어요.`);
+  return office;
 }
 
 function findTask(office, tid) {
